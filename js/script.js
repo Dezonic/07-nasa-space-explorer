@@ -1,77 +1,241 @@
 
-let gallery;
-let startDateInput;
-let endDateInput;
-let searchButton;
+// NASA Space Explorer App
+// Project 7 - script.js
 
-document.addEventListener("DOMContentLoaded", function () {
-    gallery = document.getElementById("gallery");
-    startDateInput = document.getElementById("startDate");
-    endDateInput = document.getElementById("endDate");
+// NASA APOD API
+const API_URL = "https://science.nasa.gov/wp-json/wp/v2/apod-basic/";
+const API_KEY = "DEMO_KEY";
 
-    // Find the search button using common IDs first
-    searchButton =
-        document.getElementById("searchButton") ||
-        document.getElementById("getImagesBtn") ||
-        document.getElementById("getSpaceImages") ||
-        document.getElementById("searchBtn");
+// Get the HTML elements
+const startDateInput = document.getElementById("startDate");
+const endDateInput = document.getElementById("endDate");
+const gallery = document.getElementById("gallery");
+const searchButton = document.querySelector(".filters button");
 
-    // If no matching ID exists, find the button by its text
-    if (!searchButton) {
-        const buttons = document.querySelectorAll("button");
+// Space facts for the LevelUp feature
+const spaceFacts = [
+    "A day on Venus is longer than a year on Venus.",
+    "Neutron stars can spin approximately 600 times per second.",
+    "The Sun makes up about 99.8% of the mass of our solar system.",
+    "There are more stars in the universe than grains of sand on Earth.",
+    "Saturn could float in water because its average density is lower than water.",
+    "Light from the Sun takes about 8 minutes and 20 seconds to reach Earth.",
+    "Jupiter has the shortest day of all the planets in our solar system.",
+    "Footprints left on the Moon could remain there for millions of years.",
+    "The International Space Station travels around Earth at approximately 17,500 miles per hour.",
+    "Space is completely silent because sound needs a medium to travel through."
+];
 
-        searchButton = Array.from(buttons).find(function (button) {
-            return button.textContent.toLowerCase().includes("get space images");
-        });
-    }
+// Display a random space fact
+function displayRandomFact() {
+    const randomIndex = Math.floor(Math.random() * spaceFacts.length);
 
-    if (!gallery || !startDateInput || !endDateInput || !searchButton) {
-        console.error("Missing HTML elements. Check the IDs for gallery, startDate, endDate, and the search button.");
-        return;
-    }
+    const factSection = document.createElement("section");
+    factSection.className = "space-fact";
 
-    // Set the default date range to the last seven days
-    const today = new Date();
-    const sevenDaysAgo = new Date();
+    factSection.innerHTML = `
+        <h2>🌌 Did You Know?</h2>
+        <p>${spaceFacts[randomIndex]}</p>
+    `;
 
-    sevenDaysAgo.setDate(today.getDate() - 6);
+    const header = document.querySelector(".site-header");
+    header.insertAdjacentElement("afterend", factSection);
+}
 
-    endDateInput.value = formatInputDate(today);
-    startDateInput.value = formatInputDate(sevenDaysAgo);
+// Create the modal window
+function createModal() {
+    const modal = document.createElement("div");
 
-    // Connect the button to the search function
-    searchButton.addEventListener("click", function (event) {
-        event.preventDefault();
-        getSpaceImages();
+    modal.id = "imageModal";
+    modal.className = "modal";
+
+    modal.innerHTML = `
+        <div class="modal-content">
+            <button class="close-modal" aria-label="Close modal">&times;</button>
+            <div id="modalDetails"></div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    const closeButton = modal.querySelector(".close-modal");
+
+    closeButton.addEventListener("click", closeModal);
+
+    // Close when clicking outside the modal
+    modal.addEventListener("click", function(event) {
+        if (event.target === modal) {
+            closeModal();
+        }
     });
 
-    // Load photos when the page opens
-    getSpaceImages();
-});
-
-function formatInputDate(date) {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
+    // Close with the Escape key
+    document.addEventListener("keydown", function(event) {
+        if (event.key === "Escape") {
+            closeModal();
+        }
+    });
 }
 
-function formatNASAdate(date) {
-    return date.replaceAll("-", "").slice(2);
+// Open the modal with information about a selected photo
+function openModal(photo) {
+    const modal = document.getElementById("imageModal");
+    const modalDetails = document.getElementById("modalDetails");
+
+    modalDetails.innerHTML = "";
+
+    const title = document.createElement("h2");
+    title.textContent = photo.title;
+
+    const date = document.createElement("p");
+    date.className = "modal-date";
+    date.textContent = photo.date;
+
+    const explanation = document.createElement("p");
+    explanation.className = "modal-explanation";
+    explanation.textContent = photo.explanation;
+
+    modalDetails.appendChild(title);
+    modalDetails.appendChild(date);
+
+    if (photo.media_type === "image") {
+        const image = document.createElement("img");
+
+        image.src = photo.hdurl || photo.url;
+        image.alt = photo.title;
+
+        modalDetails.appendChild(image);
+    } else {
+        const videoLink = document.createElement("a");
+
+        videoLink.href = photo.url;
+        videoLink.textContent = "Watch this NASA space video";
+        videoLink.target = "_blank";
+        videoLink.rel = "noopener noreferrer";
+        videoLink.className = "video-link";
+
+        modalDetails.appendChild(videoLink);
+    }
+
+    modalDetails.appendChild(explanation);
+
+    modal.style.display = "flex";
+    document.body.style.overflow = "hidden";
 }
 
-async function getSpaceImages() {
-    if (!gallery || !startDateInput || !endDateInput) {
-        console.error("The gallery or date inputs could not be found.");
+// Close the modal
+function closeModal() {
+    const modal = document.getElementById("imageModal");
+
+    if (modal) {
+        modal.style.display = "none";
+        document.body.style.overflow = "";
+    }
+}
+
+// Display a loading message
+function showLoading() {
+    gallery.innerHTML = `
+        <div class="loading-message">
+            <h2>🚀 Loading space photos...</h2>
+            <p>Getting your daily dose of the universe!</p>
+        </div>
+    `;
+}
+
+// Display an error message
+function showError(message) {
+    gallery.innerHTML = `
+        <div class="error-message">
+            <h2>⚠️ Something went wrong</h2>
+            <p>${message}</p>
+            <p>Please check your dates and try again.</p>
+        </div>
+    `;
+}
+
+// Display the NASA photos in the gallery
+function displayPhotos(photos) {
+    gallery.innerHTML = "";
+
+    if (!photos || photos.length === 0) {
+        gallery.innerHTML = `
+            <div class="placeholder">
+                <h2>No space photos found.</h2>
+                <p>Try selecting another date range.</p>
+            </div>
+        `;
         return;
     }
 
+    // Put the newest photos first
+    photos.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+    photos.forEach(function(photo) {
+        const card = document.createElement("div");
+        card.className = "gallery-item";
+
+        if (photo.media_type === "image") {
+            const image = document.createElement("img");
+
+            image.src = photo.hdurl || photo.url;
+            image.alt = photo.title;
+            image.loading = "lazy";
+
+            card.appendChild(image);
+        } else {
+            // Handle video entries
+            const videoContainer = document.createElement("div");
+            videoContainer.className = "video-placeholder";
+
+            videoContainer.innerHTML = `
+                <span>🎥</span>
+                <p>Video Entry</p>
+            `;
+
+            card.appendChild(videoContainer);
+        }
+
+        const title = document.createElement("h3");
+        title.textContent = photo.title;
+
+        const date = document.createElement("p");
+        date.className = "photo-date";
+        date.textContent = photo.date;
+
+        const viewButton = document.createElement("button");
+        viewButton.className = "view-button";
+        viewButton.textContent = photo.media_type === "image"
+            ? "View Details"
+            : "View Video Details";
+
+        viewButton.addEventListener("click", function() {
+            openModal(photo);
+        });
+
+        card.appendChild(title);
+        card.appendChild(date);
+        card.appendChild(viewButton);
+
+        // Make the entire card clickable
+        card.addEventListener("click", function(event) {
+            if (event.target.tagName !== "BUTTON") {
+                openModal(photo);
+            }
+        });
+
+        gallery.appendChild(card);
+    });
+}
+
+// Fetch photos from NASA's APOD API
+async function getSpaceImages() {
     const startDate = startDateInput.value;
     const endDate = endDateInput.value;
 
+    // Validate date selections
     if (!startDate || !endDate) {
-        showError("Please select both dates.");
+        showError("Please select both a start date and an end date.");
         return;
     }
 
@@ -80,189 +244,88 @@ async function getSpaceImages() {
         return;
     }
 
-    if (searchButton) {
-        searchButton.disabled = true;
-        searchButton.textContent = "Loading...";
-    }
-
+    searchButton.disabled = true;
+    searchButton.textContent = "Loading...";
     showLoading();
 
     try {
+        // Build the request URL
         const params = new URLSearchParams({
-            date_from: formatNASAdate(startDate),
-            date_to: formatNASAdate(endDate),
-            per_page: "25"
+            api_key: API_KEY,
+            start_date: startDate,
+            end_date: endDate
         });
 
-        const requestURL =
-            `https://science.nasa.gov/wp-json/wp/v2/apod-basic?${params}`;
+        const requestURL = `${API_URL}?${params.toString()}`;
 
-        console.log("Requesting NASA photos:", requestURL);
-
+        // Fetch NASA data
         const response = await fetch(requestURL);
 
         if (!response.ok) {
-            throw new Error(`NASA API Error: ${response.status}`);
+            throw new Error(
+                `NASA API returned error ${response.status}. Please try again later.`
+            );
         }
 
-        const photos = await response.json();
+        // Convert response into JSON
+        const data = await response.json();
 
-        if (!Array.isArray(photos)) {
-            throw new Error("NASA returned an unexpected response.");
-        }
+        // Handle both a single object and an array
+        const photos = Array.isArray(data) ? data : [data];
 
-        if (photos.length === 0) {
-            showError("No photos were found for these dates.");
-            return;
-        }
-
+        // Display results
         displayPhotos(photos);
 
     } catch (error) {
         console.error("NASA API Error:", error);
-        showError("Unable to load space photos. Please try again.");
+
+        showError(
+            error.message.includes("503")
+                ? "NASA's servers are temporarily unavailable. Please wait a moment and try again."
+                : error.message
+        );
+
     } finally {
-        if (searchButton) {
-            searchButton.disabled = false;
-            searchButton.textContent = "Get Space Images";
-        }
+        searchButton.disabled = false;
+        searchButton.textContent = "Get Space Images";
     }
 }
 
-function displayPhotos(photos) {
-    gallery.innerHTML = "";
+// Set the maximum selectable date to today
+function initializeDates() {
+    const today = new Date();
 
-    photos.sort(function (a, b) {
-        return new Date(b.date) - new Date(a.date);
-    });
+    const todayString = [
+        today.getFullYear(),
+        String(today.getMonth() + 1).padStart(2, "0"),
+        String(today.getDate()).padStart(2, "0")
+    ].join("-");
 
-    photos.forEach(function (photo) {
-        const card = document.createElement("div");
-        card.className = "gallery-item";
+    startDateInput.max = todayString;
+    endDateInput.max = todayString;
 
-        if (photo.media_type === "image" && photo.hdurl) {
-            const image = document.createElement("img");
+    // Default the date range to the last seven days
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setDate(today.getDate() - 6);
 
-            image.src = photo.hdurl;
-            image.alt = photo.title || "NASA space image";
-            image.loading = "lazy";
+    const startString = [
+        sevenDaysAgo.getFullYear(),
+        String(sevenDaysAgo.getMonth() + 1).padStart(2, "0"),
+        String(sevenDaysAgo.getDate()).padStart(2, "0")
+    ].join("-");
 
-            image.onerror = function () {
-                image.style.display = "none";
-
-                const errorText = document.createElement("p");
-                errorText.textContent = "Image unavailable";
-                errorText.className = "image-error";
-
-                card.insertBefore(errorText, card.firstChild);
-            };
-
-            card.appendChild(image);
-        } else {
-            const placeholder = document.createElement("div");
-            placeholder.className = "video-placeholder";
-
-            const icon = document.createElement("span");
-            icon.textContent = photo.media_type === "video" ? "🎥" : "🌌";
-
-            const message = document.createElement("p");
-            message.textContent =
-                photo.media_type === "video" ? "NASA Video" : "Image Unavailable";
-
-            placeholder.appendChild(icon);
-            placeholder.appendChild(message);
-            card.appendChild(placeholder);
-        }
-
-        const title = document.createElement("h3");
-        title.textContent = photo.title || "Untitled Space Photo";
-
-        const date = document.createElement("p");
-        date.className = "photo-date";
-        date.textContent = photo.date || "";
-
-        const button = document.createElement("button");
-        button.className = "view-button";
-        button.textContent = "View Details";
-        button.type = "button";
-
-        button.addEventListener("click", function () {
-            openModal(photo);
-        });
-
-        card.appendChild(title);
-        card.appendChild(date);
-        card.appendChild(button);
-
-        gallery.appendChild(card);
-    });
+    startDateInput.value = startString;
+    endDateInput.value = todayString;
 }
 
-function showLoading() {
-    gallery.innerHTML = "";
+// Start the application
+document.addEventListener("DOMContentLoaded", function() {
+    displayRandomFact();
+    createModal();
+    initializeDates();
 
-    const message = document.createElement("p");
-    message.textContent = "Exploring the universe...";
-    message.className = "loading-message";
+    searchButton.addEventListener("click", getSpaceImages);
 
-    gallery.appendChild(message);
-}
-
-function showError(message) {
-    gallery.innerHTML = "";
-
-    const error = document.createElement("p");
-    error.textContent = message;
-    error.className = "error-message";
-
-    gallery.appendChild(error);
-}
-
-function openModal(photo) {
-    const modal = document.getElementById("photoModal");
-
-    if (!modal) {
-        console.error("The photoModal element is missing from your HTML.");
-        return;
-    }
-
-    const title = document.getElementById("modalTitle");
-    const date = document.getElementById("modalDate");
-    const explanation = document.getElementById("modalExplanation");
-    const image = document.getElementById("modalImage");
-
-    if (title) title.textContent = photo.title || "NASA Space Photo";
-    if (date) date.textContent = photo.date || "";
-    if (explanation) {
-        explanation.textContent = photo.explanation || "No explanation available.";
-    }
-
-    if (image) {
-        if (photo.media_type === "image" && photo.hdurl) {
-            image.src = photo.hdurl;
-            image.alt = photo.title || "NASA Space Photo";
-            image.style.display = "block";
-        } else {
-            image.removeAttribute("src");
-            image.style.display = "none";
-        }
-    }
-
-    modal.style.display = "flex";
-}
-
-function closeModal() {
-    const modal = document.getElementById("photoModal");
-
-    if (modal) {
-        modal.style.display = "none";
-    }
-}
-
-window.addEventListener("click", function (event) {
-    const modal = document.getElementById("photoModal");
-
-    if (modal && event.target === modal) {
-        closeModal();
-    }
+    // Automatically load the default date range
+    getSpaceImages();
 });
